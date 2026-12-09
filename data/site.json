@@ -164,6 +164,21 @@
       "intro": "随处走走，到处瞧瞧，做些自己喜欢的事。OvO",
       "articles": [
         {
+          "id": "postcard_bird",
+          "title": "【明信片设计】鸟自无言",
+          "date": "2024-05-30",
+          "author": "ZnO 氧化锌",
+          "summary": "校园里的鸟不少，或许你了解的并不多。",
+          "file": "content/special/postcard_bird.html"
+        },
+        {
+          "id": "postcard_flower",
+          "title": "【明信片设计】花时有信",
+          "date": "2026-06-08",
+          "author": "ZnO 氧化锌",
+          "summary": "收集一些来自仙交大的花朵，让它们在纸里盛开。"
+        },
+        {
           "id": "asteroids",
           "title": "与中国学校或科研机构有关的小行星命名",
           "date": "2026-11-01",
@@ -193,6 +208,7 @@
     "contact": {
       "site": {
         "email": "shimmer_1cm3@163.com",
+        "微信公众号": "一立方厘米微光",
         "github": "https://github.com/Zinc-Oxide-W/1cm3shimmer",
         "location": "中国",
         "note": "由于一立方厘米微光团队成员短期内都比较忙，所以可能无法及时处理，敬请见谅Σ(っ °Д °;)っ"
