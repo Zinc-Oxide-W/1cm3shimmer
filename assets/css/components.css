@@ -29,10 +29,41 @@
   position: relative;
   min-width: 100%;
   height: 300px;
-  display: grid;
-  place-items: center;
+  display: block;
+  overflow: hidden;
   color: #fff;
   text-align: center;
+  background-size: cover;
+  background-position: center;
+}
+
+/* 背景图 */
+.carousel-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+/* 暗色遮罩：保证文字在任何图片上都可读 */
+.carousel-slide::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .15), rgba(0, 0, 0, .45));
+  pointer-events: none;
+}
+
+/* 文字层 */
+.carousel-caption {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
   padding: 24px;
 }
 .carousel-slide h2 {
@@ -436,6 +467,61 @@
 .operator-meta a { color: var(--accent); }
 .operator-meta a:hover { text-decoration: underline; }
 
+/* ===== 浮动问卷 ===== */
+.float-promo {
+  position: fixed;
+  right: 22px;
+  bottom: 84px;              /* 留出返回顶部按钮的位置，见下方说明 */
+  z-index: 40;               /* 低于返回顶部的 50，高于页面内容 */
+  width: 150px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  transition: opacity .25s ease, transform .25s ease, visibility .25s;
+}
+
+.float-promo[hidden] {
+  display: none;
+}
+
+/* 关闭按钮：贴右上角，一半压在图片边缘外 */
+.float-promo-close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: color .2s, border-color .2s, transform .2s;
+}
+.float-promo-close:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.float-promo-link {
+  display: block;
+  line-height: 0;
+}
+.float-promo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
 @media (max-width: 900px) {
   .about-card { padding: 28px 28px; }
   .article-toc {
@@ -456,4 +542,19 @@
   .operator-grid { grid-template-columns: 1fr; }
   .contact-list dt { width: 4em; }
   .friend-links { padding: 18px; }
+}
+
+@media (max-width: 640px) {
+  .float-promo {
+    width: 104px;
+    right: 12px;
+    bottom: 72px;
+  }
+  .float-promo-close {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+    top: -8px;
+    right: -8px;
+  }
 }
