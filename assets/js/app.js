@@ -12,6 +12,7 @@ const app = document.getElementById('app');
 const navEl = document.getElementById('nav');
 const themeBtn = document.getElementById('themeBtn');
 const backToTop = document.getElementById('backToTop');
+const PROMO_KEY = 'weiguang-promo-closed';
 
 let siteData = null;
 let rendered = false;
@@ -29,6 +30,7 @@ async function init() {
   document.getElementById('year').textContent = new Date().getFullYear();
   initTheme(themeBtn);
   initBackToTop();
+  initPromo();
 
   try {
     siteData = await fetchJSON('data/site.json');
@@ -130,6 +132,23 @@ function initBackToTop() {
   onScroll();
   backToTop.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+function initPromo() {
+  const box = document.getElementById('floatPromo');
+  const btn = document.getElementById('floatPromoClose');
+  if (!box || !btn) return;
+
+  /* 本次会话内已关闭则不再显示 */
+  if (sessionStorage.getItem(PROMO_KEY) === '1') {
+    box.hidden = true;
+    return;
+  }
+
+  btn.addEventListener('click', () => {
+    box.hidden = true;
+    sessionStorage.setItem(PROMO_KEY, '1');
   });
 }
 
