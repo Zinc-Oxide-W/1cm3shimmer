@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>普速列车水牌生成器 - 悬浮预览版</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            /* 主题色 */
+            --theme-color: #24564a; 
+            --bg-color: #ffffff; 
+            --text-black: #000000;
+            
+            /* 左侧站名/拼音默认参数 */
+            --font-station-left: "FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "SimSun", serif;
+            --size-station-left: 130px;
+            --font-pinyin-left: "FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "Times New Roman", serif;
+            --size-pinyin-left: 32px;
+            --bar-width-left: 90%;
+            --bar-bottom-left: 15px;
+
+            /* 右侧站名/拼音默认参数 */
+            --font-station-right: "FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "SimSun", serif;
+            --size-station-right: 130px;
+            --font-pinyin-right: "FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "Times New Roman", serif;
+            --size-pinyin-right: 32px;
+            --bar-width-right: 90%;
+            --bar-bottom-right: 15px;
+
+            /* 中间参数 */
+            --font-class: "SimHei", "Heiti SC", sans-serif;
+            --size-class: 26px;
+            --font-train: "SimHei", "Heiti SC", sans-serif;
+            --size-train: 22px;
+            
+            /* 位置微调 */
+            --logo-size: 100px;
+            --logo-offset-y: 0px;
+            --class-gap: 10px;
+            --class-offset-y: -10px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            padding-top: 0; /* 由 JS 动态设置，留出 fixed 预览区高度 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 顶部固定区（标题 + 水牌预览） */
+        .top-fixed {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: #f0f2f5;
+            box-shadow: 0 10px 20px -10px rgba(0,0,0,0.15);
+            padding: 10px 0 15px 0;
+        }
+
+        .top-fixed-inner {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: auto;
+        }
+
+        /* 页面标题 */
+        .page-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2b5949;
+            margin: 0 0 8px 0;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .watermark-wrapper {
+            background: #fff;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border-radius: 0;
+            flex-shrink: 0;
+            zoom:0.5
+        }
+
+        /* 水牌核心样式 */
+        #watermark {
+            width: 1200px;
+            height: 240px;
+            background-color: var(--bg-color);
+            display: flex;
+            position: relative;
+            overflow: hidden;
+            transition: background-color 0.3s;
+        }
+
+        .station-block {
+            width: 41%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            overflow: hidden; 
+        }
+
+        .text-fit-container {
+            height: 170px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-top: 10px;
+        }
+        .station-block.left .text-fit-container { width: var(--bar-width-left); }
+        .station-block.right .text-fit-container { width: var(--bar-width-right); }
+
+        .station-name {
+            color: var(--text-black);
+            line-height: 1;
+            letter-spacing: 4px;
+            white-space: pre; 
+            transform-origin: center center;
+        }
+        #wm-left-name { font-size: var(--size-station-left); font-family: var(--font-station-left); }
+        #wm-right-name { font-size: var(--size-station-right); font-family: var(--font-station-right); }
+
+        .pinyin-bar {
+            position: absolute;
+            height: 48px;
+            background-color: var(--theme-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .station-block.left .pinyin-bar {
+            width: var(--bar-width-left);
+            bottom: var(--bar-bottom-left);
+            left: calc((100% - var(--bar-width-left)) / 2);
+        }
+        .station-block.right .pinyin-bar {
+            width: var(--bar-width-right);
+            bottom: var(--bar-bottom-right);
+            left: calc((100% - var(--bar-width-right)) / 2);
+        }
+
+        .pinyin-text {
+            color: #ffffff;
+            letter-spacing: 2px;
+            white-space: pre; 
+            transform-origin: center center;
+        }
+        #wm-left-pinyin { font-size: var(--size-pinyin-left); font-family: var(--font-pinyin-left); }
+        #wm-right-pinyin { font-size: var(--size-pinyin-right); font-family: var(--font-pinyin-right); }
+
+        .center-block {
+            width: 18%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .emblem-group {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            height: 120px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .class-char {
+            position: absolute;
+            font-size: var(--size-class);
+            font-family: var(--font-class);
+            color: var(--text-black);
+            white-space: nowrap;
+            top: var(--class-offset-y); 
+        }
+        
+        .class-char.left { 
+            right: 100%; 
+            margin-right: var(--class-gap);
+            transform-origin: right top;
+        }
+        .class-char.right { 
+            left: 100%; 
+            margin-left: var(--class-gap);
+            transform-origin: left top;
+        }
+
+        .logo-container {
+            width: var(--logo-size);
+            height: var(--logo-size);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .logo-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            position: relative;
+            top: var(--logo-offset-y);
+        }
+
+        .train-numbers-wrapper {
+            position: absolute;
+            bottom: 15px; 
+            width: 140px; 
+            height: 80px; 
+            display: flex;
+            justify-content: center;
+            align-items: flex-end; 
+        }
+
+        .train-numbers {
+            color: var(--text-black);
+            text-align: center;
+            font-size: var(--size-train);
+            font-family: var(--font-train);
+            line-height: 1.2;
+            white-space: nowrap;
+            transform-origin: bottom center; 
+        }
+
+        /* 控制面板区域 */
+        .controls {
+            background: #fff;
+            padding: 20px;
+            border-radius: 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 850px;
+            max-width: 100%;
+            margin-bottom: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .form-column {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .control-group label {
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #333;
+        }
+
+        .control-group input[type="text"], 
+        .control-group input[type="number"], 
+        .control-group select,
+        .control-group textarea {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 0;
+            font-size: 14px;
+            font-family: inherit;
+            box-sizing: border-box;
+        }
+
+        /* 平滑折叠容器 */
+        .collapsible-wrapper {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.4s ease-out;
+        }
+        .collapsible-wrapper.open {
+            grid-template-rows: 1fr;
+        }
+        .collapsible-content {
+            overflow: hidden;
+        }
+
+        /* 高级设置面板 */
+        .advanced-settings {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding-top: 15px;
+            border-top: 1px dashed #ddd;
+            margin-top: 5px;
+        }
+
+        .adv-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border: 1px solid #eee;
+            padding: 15px;
+            border-radius: 0;
+            background: #fafafa;
+        }
+
+        .adv-section h4 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #2b5949;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        .adv-subtitle {
+            font-size: 12px;
+            font-weight: bold;
+            color: #666;
+            margin: 2px 0 0 0;
+            padding-left: 6px;
+            border-left: 3px solid #2b5949;
+        }
+
+        .adv-row {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .adv-row .control-group {
+            flex: 1;
+        }
+
+        .full-span {
+            grid-column: 1 / -1;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            height: 35px;
+        }
+
+        .checkbox-group input {
+            margin-right: 6px;
+            transform: scale(1.1);
+            cursor: pointer;
+        }
+
+        .checkbox-group label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: #e0e0e0;
+            color: #333;
+            border: 1px solid #ccc;
+            padding: 8px 16px;
+            border-radius: 0;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #d0d0d0; }
+
+        .main-btn {
+            background-color: #2b5949;
+            color: white;
+            border: none;
+            padding: 12px 40px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .main-btn:hover { background-color: #1e4034; }
+
+        .logo-preset-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .logo-preset-btn {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+
+        /* 颜色选择 */
+        .color-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .color-option {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 0;
+            background: #fff;
+        }
+        .color-option input[type="radio"] { margin-right: 5px; }
+        .color-swatch {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border-radius: 0; margin-left: 5px;
+            border: 1px solid #ccc;
+        }
+        .color-custom {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 0;
+            background: #fff;
+            cursor: pointer;
+        }
+        .color-custom input[type="color"] {
+            margin-left: 5px; width: 24px; height: 24px;
+            padding: 0; border: none; cursor: pointer; background: transparent;
+        }
+
+        /* 说明板块 */
+        .notice-board {
+            background: #fff;
+            padding: 20px 30px;
+            border-radius: 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 850px;
+            max-width: 100%;
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 40px;
+        }
+        .notice-board h3 { margin-top: 0; color: #333; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .notice-board ol { margin: 0; padding-left: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部固定区：标题 + 水牌预览 -->
+    <div class="top-fixed" id="top-fixed">
+        <div class="top-fixed-inner">
+            <h1 class="page-title">普速列车水牌模拟器</h1>
+            <div class="watermark-wrapper">
+                <div id="watermark">
+                    <!-- 左侧 -->
+                    <div class="station-block left">
+                        <div class="text-fit-container">
+                            <div class="station-name" id="wm-left-name">北京西</div>
+                        </div>
+                        <div class="pinyin-bar"><span class="pinyin-text" id="wm-left-pinyin">BEI JING XI</span></div>
+                    </div>
+
+                    <!-- 中间 -->
+                    <div class="center-block">
+                        <div class="emblem-group">
+                            <div class="logo-container">
+                                <div class="class-char left" id="wm-class-left">直</div>
+                                <div class="class-char right" id="wm-class-right">达</div>
+                                <img id="railway-logo" src="./luhui1.png" alt="路徽">
+                            </div>
+                        </div>
+                        <!-- 车次 -->
+                        <div class="train-numbers-wrapper" id="wm-numbers-wrapper">
+                            <div class="train-numbers" id="wm-numbers">Z2 Z36<br>Z35 Z1</div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧 -->
+                    <div class="station-block right">
+                        <div class="text-fit-container">
+                            <div class="station-name" id="wm-right-name">长沙-广州</div>
+                        </div>
+                        <div class="pinyin-bar"><span class="pinyin-text" id="wm-right-pinyin">CHANG SHA-GUANG ZHOU</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下方控制面板区域 -->
+    <div class="controls">
+        <!-- 基础输入列 -->
+        <div class="form-column">
+            <div class="control-group">
+                <label>始发站名（例：中川机场，宋）</label>
+                <input type="text" id="input-left-name" value="神木北" oninput="updateWatermark()">
+            </div>
+            <div class="control-group">
+                <label>终到站名（例：咸阳，鄂尔多斯）</label>
+                <input type="text" id="input-right-name" value="燕子砭" oninput="updateWatermark()">
+            </div>
+            <div class="control-group">
+                <label>等级 （2字）（例：通勤，普快，直达，高铁）</label>
+                <input type="text" id="input-class" value="普客" maxlength="2" oninput="updateWatermark()">
+            </div>
+        </div>
+        
+        <div class="form-column">
+            <div class="control-group">
+                <label>始发站拼音例：ZHONG CHUAN JI CHANG，SONG）</label>
+                <input type="text" id="input-left-pinyin" value="SHEN     MU     BEI" oninput="updateWatermark()">
+            </div>
+            <div class="control-group">
+                <label>终到站拼音（例：XIANYANG，E’ERDUOSI）</label>
+                <input type="text" id="input-right-pinyin" value="YAN       ZI       BIAN" oninput="updateWatermark()">
+            </div>
+            <div class="control-group">
+                <label>车次 （可换行）（例：G2026，Z1/2，6063/6064，V50）</label>
+                <textarea id="input-numbers" rows="1" style="height: 35px; resize: none; padding-top: 8px;" oninput="updateWatermark()">A107 11451/4
+11452/3 A108</textarea>
+            </div>
+        </div>
+
+        <!-- 折叠的高级设置面板 -->
+        <div class="collapsible-wrapper" id="advanced-wrapper">
+            <div class="collapsible-content">
+                <div class="advanced-settings">
+                    
+                    <!-- 左侧站台设置 -->
+                    <div class="adv-section">
+                        <h4>◀ 左侧站名 / 拼音设置</h4>
+
+                        <div class="adv-subtitle">站名</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>站名字体</label>
+                                <select id="font-station-left" onchange="updateStyles()">
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "SimSun", serif' selected>方正小标宋</option>
+                                    <option value='"SimHei", "Heiti SC", sans-serif'>黑体</option>
+                                    <option value='"KaiTi", "STKaiti", serif'>楷体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>字号(px)</label>
+                                <input type="number" id="size-station-left" value="130" onchange="updateStyles()">
+                            </div>
+                        </div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>站名缩放 (横向)</label>
+                                <input type="number" id="scale-station-left" value="1" min="0.5" max="2" step="0.1" oninput="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-station-left" onchange="updateStyles()"><label>站名加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">拼音</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>拼音字体</label>
+                                <select id="font-pinyin-left" onchange="updateStyles()">
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "Times New Roman", serif' selected>小标宋/衬线</option>
+                                    <option value='"SimHei", "Heiti SC", sans-serif'>黑体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>拼音字号(px)</label>
+                                <input type="number" id="size-pinyin-left" value="32" onchange="updateStyles()">
+                            </div>
+                        </div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>拼音缩放 (横向)</label>
+                                <input type="number" id="scale-pinyin-left" value="1" min="0.5" max="2" step="0.1" oninput="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-pinyin-left" checked onchange="updateStyles()"><label>拼音加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">色条</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>色条宽度(%)</label>
+                                <input type="number" id="bar-width-left" value="90" min="30" max="100" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>色条距底(px)</label>
+                                <input type="number" id="bar-bottom-left" value="15" min="0" max="50" oninput="updateStyles()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧站台设置 -->
+                    <div class="adv-section">
+                        <h4>▶ 右侧站名 / 拼音设置</h4>
+
+                        <div class="adv-subtitle">站名</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>站名字体</label>
+                                <select id="font-station-right" onchange="updateStyles()">
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "SimSun", serif' selected>小标宋/宋体</option>
+                                    <option value='"SimHei", "Heiti SC", sans-serif'>黑体</option>
+                                    <option value='"KaiTi", "STKaiti", serif'>楷体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>字号(px)</label>
+                                <input type="number" id="size-station-right" value="130" onchange="updateStyles()">
+                            </div>
+                        </div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>站名缩放 (横向)</label>
+                                <input type="number" id="scale-station-right" value="1" min="0.5" max="2" step="0.1" oninput="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-station-right" onchange="updateStyles()"><label>站名加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">拼音</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>拼音字体</label>
+                                <select id="font-pinyin-right" onchange="updateStyles()">
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "STZhongsong", "Times New Roman", serif' selected>小标宋/衬线</option>
+                                    <option value='"SimHei", "Heiti SC", sans-serif'>黑体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>拼音字号(px)</label>
+                                <input type="number" id="size-pinyin-right" value="32" onchange="updateStyles()">
+                            </div>
+                        </div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>拼音缩放 (横向)</label>
+                                <input type="number" id="scale-pinyin-right" value="1" min="0.5" max="2" step="0.1" oninput="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-pinyin-right" checked onchange="updateStyles()"><label>拼音加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">色条</div>
+                        <div class="adv-row">
+                            <div class="control-group">
+                                <label>色条宽度(%)</label>
+                                <input type="number" id="bar-width-right" value="90" min="30" max="100" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>色条距底(px)</label>
+                                <input type="number" id="bar-bottom-right" value="15" min="0" max="50" oninput="updateStyles()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中间与全局设置 -->
+                    <div class="adv-section full-span">
+                        <h4>● 等级 / 车次 / 路徽 / 全局设置</h4>
+
+                        <div class="adv-subtitle">等级</div>
+                        <div class="adv-row" style="flex-wrap: wrap;">
+                            <div class="control-group" style="min-width:100px;">
+                                <label>等级字体</label>
+                                <select id="font-class" onchange="updateStyles()">
+                                    <option value='"SimHei", "Heiti SC", sans-serif' selected>黑体</option>
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "SimSun", serif'>小标宋/宋体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>等级字号(px)</label>
+                                <input type="number" id="size-class" value="26" onchange="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>等级缩放</label>
+                                <input type="number" id="scale-class" value="1" min="0.5" max="2" step="0.1" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>等级左右间距(px)</label>
+                                <input type="number" id="class-gap" value="0" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>等级垂直偏移(px)</label>
+                                <input type="number" id="class-offset-y" value="5" oninput="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-class" onchange="updateStyles()"><label>等级加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">车次</div>
+                        <div class="adv-row" style="flex-wrap: wrap;">
+                            <div class="control-group" style="min-width:100px;">
+                                <label>车次字体</label>
+                                <select id="font-train" onchange="updateStyles()">
+                                    <option value='"SimHei", "Heiti SC", sans-serif' selected>黑体</option>
+                                    <option value='"FZXiaoBiaoSong-B05S", "方正小标宋简体", "SimSun", serif'>小标宋/宋体</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label>车次字号(px)</label>
+                                <input type="number" id="size-train" value="22" onchange="updateStyles()">
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="bold-train" checked onchange="updateWatermark()"><label>车次加粗</label>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">路徽</div>
+                        <div class="adv-row" style="flex-wrap: wrap;">
+                            <div class="control-group" style="flex: 0 0 120px;">
+                                <label>路徽大小(px)</label>
+                                <input type="number" id="logo-size" min="50" max="180" value="150" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group" style="flex: 0 0 140px;">
+                                <label>路徽垂直偏移(px)</label>
+                                <input type="number" id="logo-offset-y" value="5" oninput="updateStyles()">
+                            </div>
+                            <div class="control-group">
+                                <label>自定义路徽</label>
+                                <label class="btn" style="text-align:center; padding: 8px; display:block;">
+                                    上传图片 <input type="file" id="logo-upload" accept="image/*" style="display: none;" onchange="loadLogo(event)">
+                                </label>
+                            </div>
+                        </div>
+                        <div class="adv-row">
+                            <div class="control-group" style="flex: 1;">
+                                <label>默认路徽</label>
+                                <div class="logo-preset-buttons">
+                                    <button type="button" class="btn logo-preset-btn" onclick="setLogoPreset('darkblue')">深蓝底路徽</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="adv-subtitle">颜色</div>
+                        <div class="color-row" style="margin-top: 5px; border-top: 1px dashed #ccc; padding-top: 15px;">
+                            <span style="font-weight:bold; font-size:13px;">拼音底色：</span>
+                            <label class="color-option" onclick="selectPresetColor('#36bb8c')"><input type="radio" name="theme-color"> 浅绿 <span class="color-swatch" style="background:#36bb8c"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#40a170')"><input type="radio" name="theme-color"> 绿 <span class="color-swatch" style="background:#40a170"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#24564a')"><input type="radio" name="theme-color" checked> 深绿 <span class="color-swatch" style="background:#24564a"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#09cd09')"><input type="radio" name="theme-color"> 亮绿 <span class="color-swatch" style="background:#09cd09"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#0050c4')"><input type="radio" name="theme-color"> 蓝 <span class="color-swatch" style="background:#0050c4"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#3651a2')"><input type="radio" name="theme-color"> 深蓝 <span class="color-swatch" style="background:#3651a2"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#4f4b98')"><input type="radio" name="theme-color"> 蓝紫 <span class="color-swatch" style="background:#4f4b98"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#cc3333')"><input type="radio" name="theme-color"> 红 <span class="color-swatch" style="background:#cc3333"></span></label>
+                            <label class="color-option" onclick="selectPresetColor('#9e1f24')"><input type="radio" name="theme-color"> 深红 <span class="color-swatch" style="background:#9e1f24"></span></label>
+                            <label class="color-custom">自定义 <input type="color" id="custom-color" value="#4f4b98" oninput="selectCustomColor(this)"></label>
+                        </div>
+                        <div class="color-row" style="margin-bottom: 0;">
+                            <span style="font-weight:bold; font-size:13px;">背景底色：</span>
+                            <label class="color-custom" style="margin-left: 0;">自定义 <input type="color" id="bg-color-picker" value="#ffffff" oninput="selectBgColor(this)"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="full-span" style="display:flex; justify-content:center; margin-top:10px;">
+            <button class="btn" id="toggle-btn" onclick="toggleAdvanced()" style="margin-right: 15px;">展开细节</button>
+            <button class="main-btn" onclick="downloadImage()">保存为图片</button>
+        </div>
+    </div>
+
+    <!-- 说明板块 -->
+    <div class="notice-board">
+        <h3>说明</h3>
+        <ol>
+            <li>点击“展开/收起细节”可以分别对文字、颜色、模块位置等进行自定义调整；</li>
+            <li>可以尝试输入其他文字，如ᠪᠤᠭᠤᠲᠤ ᠵᠡᠭᠦᠨ（包头东） ，تۇرپان شەھىر（吐鲁番），གཞིས་རྩེ། （日喀则），단둥（丹东），ꄗꈌꒈꂪ（攀枝花南），Алматы（阿拉木图），ນະຄອນຫຼວງວຽງຈັນ（万象），Sài Gòn（西贡），但在显示时可能出现问题；</li>
+            <li>展示结果仅供学习交流使用，不保证其效果和现实水牌一致，严禁利用生成的图片扰乱站车秩序；</li>
+            <li>输入内容不局限于现有地名/站名，可以自由使用架空地名/站名进行创作；</li>
+            <li>作者知识和制作水平有限，页面难免有不足之处，期待指出；</li>
+            <li>更多模板正在完善中，敬请期待；</li>
+            <li>还没想好</li>
+        </ol>
+    </div>
+
+    <script>
+        // 设置 body 顶部占位，避免 fixed 预览区遮挡下方内容
+        function setTopSpacer() {
+            const bar = document.getElementById('top-fixed');
+            if (bar) {
+                document.body.style.paddingTop = (bar.offsetHeight + 20) + 'px';
+            }
+        }
+        window.addEventListener('resize', setTopSpacer);
+        window.addEventListener('load', setTopSpacer);
+
+        // 默认路徽选项
+        const logoPresets = {
+            default: document.getElementById('railway-logo').src,
+            darkblue: './luhui1.png'
+        };
+
+        function setLogoPreset(key) {
+            if (logoPresets[key]) {
+                document.getElementById('railway-logo').src = logoPresets[key];
+            }
+        }
+
+        // 切换高级面板显示 (使用 grid 技巧实现平滑动画)
+        function toggleAdvanced() {
+            const wrapper = document.getElementById('advanced-wrapper');
+            const btn = document.getElementById('toggle-btn');
+            
+            if (wrapper.classList.contains('open')) {
+                wrapper.classList.remove('open');
+                btn.innerText = '展开细节';
+            } else {
+                wrapper.classList.add('open');
+                btn.innerText = '收起细节';
+            }
+        }
+
+        // 颜色逻辑
+        function selectPresetColor(color) {
+            document.getElementById('custom-color').value = color;
+            document.documentElement.style.setProperty('--theme-color', color);
+        }
+        function selectCustomColor(input) {
+            const radios = document.querySelectorAll('input[name="theme-color"]');
+            radios.forEach(radio => radio.checked = false);
+            document.documentElement.style.setProperty('--theme-color', input.value);
+        }
+        function selectBgColor(input) {
+            document.documentElement.style.setProperty('--bg-color', input.value);
+        }
+
+        // 上传路徽
+        function loadLogo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('railway-logo').src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // 高级样式动态更新
+        function updateStyles() {
+            // 左侧
+            document.documentElement.style.setProperty('--font-station-left', document.getElementById('font-station-left').value);
+            document.documentElement.style.setProperty('--size-station-left', document.getElementById('size-station-left').value + 'px');
+            document.documentElement.style.setProperty('--font-pinyin-left', document.getElementById('font-pinyin-left').value);
+            document.documentElement.style.setProperty('--size-pinyin-left', document.getElementById('size-pinyin-left').value + 'px');
+            document.documentElement.style.setProperty('--bar-width-left', document.getElementById('bar-width-left').value + '%');
+            document.documentElement.style.setProperty('--bar-bottom-left', document.getElementById('bar-bottom-left').value + 'px');
+            document.getElementById('wm-left-name').style.fontWeight = document.getElementById('bold-station-left').checked ? 'bold' : 'normal';
+            document.getElementById('wm-left-pinyin').style.fontWeight = document.getElementById('bold-pinyin-left').checked ? 'bold' : 'normal';
+
+            // 右侧
+            document.documentElement.style.setProperty('--font-station-right', document.getElementById('font-station-right').value);
+            document.documentElement.style.setProperty('--size-station-right', document.getElementById('size-station-right').value + 'px');
+            document.documentElement.style.setProperty('--font-pinyin-right', document.getElementById('font-pinyin-right').value);
+            document.documentElement.style.setProperty('--size-pinyin-right', document.getElementById('size-pinyin-right').value + 'px');
+            document.documentElement.style.setProperty('--bar-width-right', document.getElementById('bar-width-right').value + '%');
+            document.documentElement.style.setProperty('--bar-bottom-right', document.getElementById('bar-bottom-right').value + 'px');
+            document.getElementById('wm-right-name').style.fontWeight = document.getElementById('bold-station-right').checked ? 'bold' : 'normal';
+            document.getElementById('wm-right-pinyin').style.fontWeight = document.getElementById('bold-pinyin-right').checked ? 'bold' : 'normal';
+
+            // 中间
+            document.documentElement.style.setProperty('--font-class', document.getElementById('font-class').value);
+            document.documentElement.style.setProperty('--font-train', document.getElementById('font-train').value);
+            document.documentElement.style.setProperty('--size-class', document.getElementById('size-class').value + 'px');
+            document.documentElement.style.setProperty('--size-train', document.getElementById('size-train').value + 'px');
+            document.documentElement.style.setProperty('--class-gap', document.getElementById('class-gap').value + 'px');
+            document.documentElement.style.setProperty('--class-offset-y', document.getElementById('class-offset-y').value + 'px');
+            document.documentElement.style.setProperty('--logo-size', document.getElementById('logo-size').value + 'px');
+            document.documentElement.style.setProperty('--logo-offset-y', document.getElementById('logo-offset-y').value + 'px');
+            
+            document.getElementById('wm-class-left').style.fontWeight = document.getElementById('bold-class').checked ? 'bold' : 'normal';
+            document.getElementById('wm-class-right').style.fontWeight = document.getElementById('bold-class').checked ? 'bold' : 'normal';
+
+            updateWatermark();
+        }
+
+        // 宽度自动缩放 (包含手动缩放系数)
+        function fitText(element, maxWidth, baseScale = 1) {
+            element.style.transform = 'scaleX(1)';
+            const currentWidth = element.scrollWidth;
+            let finalScale = baseScale;
+            
+            // 若加上手动缩放后超出了最大宽度，则强制压缩
+            if (currentWidth * baseScale > maxWidth) {
+                finalScale = maxWidth / currentWidth;
+            }
+            element.style.transform = `scaleX(${finalScale})`;
+        }
+
+        // 车次高度自动缩放
+        function fitNumbers() {
+            const wrapper = document.getElementById('wm-numbers-wrapper');
+            const inner = document.getElementById('wm-numbers');
+            inner.style.transform = 'scale(1)';
+            const scale = Math.min(wrapper.clientWidth / inner.scrollWidth, wrapper.clientHeight / inner.scrollHeight, 1); 
+            inner.style.transform = `scale(${scale})`;
+        }
+
+        // 核心更新逻辑
+        function updateWatermark() {
+            // 数据同步
+            document.getElementById('wm-left-name').innerText = document.getElementById('input-left-name').value;
+            document.getElementById('wm-right-name').innerText = document.getElementById('input-right-name').value;
+            document.getElementById('wm-left-pinyin').innerText = document.getElementById('input-left-pinyin').value;
+            document.getElementById('wm-right-pinyin').innerText = document.getElementById('input-right-pinyin').value;
+            
+            let classText = document.getElementById('input-class').value.trim();
+            document.getElementById('wm-class-left').innerText = classText.length > 0 ? classText[0] : '';
+            document.getElementById('wm-class-right').innerText = classText.length > 1 ? classText[1] : '';
+            
+            const numbersEl = document.getElementById('wm-numbers');
+            numbersEl.innerHTML = document.getElementById('input-numbers').value.replace(/\n/g, '<br>');
+            numbersEl.style.fontWeight = document.getElementById('bold-train').checked ? 'bold' : 'normal';
+
+            // 读取缩放值
+            const scaleStL = parseFloat(document.getElementById('scale-station-left').value) || 1;
+            const scaleStR = parseFloat(document.getElementById('scale-station-right').value) || 1;
+            const scalePyL = parseFloat(document.getElementById('scale-pinyin-left').value) || 1;
+            const scalePyR = parseFloat(document.getElementById('scale-pinyin-right').value) || 1;
+            const scaleCl = parseFloat(document.getElementById('scale-class').value) || 1;
+
+            // 应用等级横向缩放
+            document.getElementById('wm-class-left').style.transform = `scaleX(${scaleCl})`;
+            document.getElementById('wm-class-right').style.transform = `scaleX(${scaleCl})`;
+
+            setTimeout(() => {
+                // 左侧
+                const leftBarWidth = document.querySelector('.station-block.left .pinyin-bar').clientWidth;
+                const leftContainerWidth = document.querySelector('.station-block.left .text-fit-container').clientWidth;
+                fitText(document.getElementById('wm-left-name'), leftContainerWidth, scaleStL);
+                fitText(document.getElementById('wm-left-pinyin'), leftBarWidth * 0.95, scalePyL);
+
+                // 右侧
+                const rightBarWidth = document.querySelector('.station-block.right .pinyin-bar').clientWidth;
+                const rightContainerWidth = document.querySelector('.station-block.right .text-fit-container').clientWidth;
+                fitText(document.getElementById('wm-right-name'), rightContainerWidth, scaleStR);
+                fitText(document.getElementById('wm-right-pinyin'), rightBarWidth * 0.95, scalePyR);
+
+                // 车次
+                fitNumbers();
+            }, 20); 
+        }
+
+        // 保存图片
+        function downloadImage() {
+            const target = document.getElementById('watermark');
+            html2canvas(target, {
+                scale: 2,
+                backgroundColor: null, 
+                useCORS: true
+            }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `水牌_${document.getElementById('input-left-name').value}至${document.getElementById('input-right-name').value}.png`;
+                link.href = imgData;
+                link.click();
+            }).catch(err => {
+                alert('生成图片失败，请查看控制台报错。');
+                console.error(err);
+            });
+        }
+
+        // 初始化
+        setTopSpacer();
+        updateWatermark();
+    </script>
+</body>
+</html>
