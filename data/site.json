@@ -141,20 +141,20 @@
       "intro": "一些简单的工具索引。",
       "articles": [
         {
-          "id": "astro-resources",
-          "title": "星河经纬-天文科普及业余研究渠道整理",
-          "date": "2025-10-23",
-          "author": "长勤",
-          "summary": "一份为入门者准备的天文资源索引。",
-          "file": "content/resources/astro-resources.html"
-        },
-        {
           "id": "iharbour",
           "title": "中国西部科技创新港地图",
           "date": "2026-04-01",
           "author": "ZnO 氧化锌",
           "summary": "中国西部科技创新港自制地图。",
           "file": "content/resources/iharbour.html"
+        },
+        {
+          "id": "astro-resources",
+          "title": "星河经纬-天文科普及业余研究渠道整理",
+          "date": "2025-10-23",
+          "author": "长勤",
+          "summary": "一份为入门者准备的天文资源索引。",
+          "file": "content/resources/astro-resources.html"
         }
       ]
     },
@@ -164,19 +164,12 @@
       "intro": "随处走走，到处瞧瞧，做些自己喜欢的事。OvO",
       "articles": [
         {
-          "id": "postcard_bird",
-          "title": "【明信片设计】鸟自无言",
-          "date": "2024-05-30",
-          "author": "ZnO 氧化锌",
-          "summary": "校园里的鸟不少，或许你了解的并不多。",
-          "file": "content/special/postcard_bird.html"
-        },
-        {
-          "id": "postcard_flower",
-          "title": "【明信片设计】花时有信",
-          "date": "2026-06-08",
-          "author": "ZnO 氧化锌",
-          "summary": "收集一些来自仙交大的花朵，让它们在纸里盛开。"
+          "id": "shuipai",
+          "title": "列车水牌模拟",
+          "date": "2026-11-12",
+          "author": "ZnO 氧化锌 & 季铁同",
+          "summary": "做一些仿真的列车水牌。",
+          "file": "content/special/shuipai.html"
         },
         {
           "id": "asteroids",
@@ -187,11 +180,19 @@
           "file": "content/special/ch_uni_asteroids.html"
         },
         {
-          "id": "shuipai",
-          "title": "列车水牌模拟",
-          "date": "2026-11-12",
-          "author": "ZnO 氧化锌 & 季铁同",
-          "summary": "做一些仿真的列车水牌。"
+          "id": "postcard_flower",
+          "title": "【明信片设计】花时有信",
+          "date": "2026-06-08",
+          "author": "ZnO 氧化锌",
+          "summary": "收集一些来自仙交大的花朵，让它们在纸里盛开。"
+        },
+        {
+          "id": "postcard_bird",
+          "title": "【明信片设计】鸟自无言",
+          "date": "2024-05-30",
+          "author": "ZnO 氧化锌",
+          "summary": "校园里的鸟不少，或许你了解的并不多。",
+          "file": "content/special/postcard_bird.html"
         }
       ]
     }
