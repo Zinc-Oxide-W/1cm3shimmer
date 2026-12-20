@@ -963,27 +963,98 @@
         }
 
         // 保存图片
-        function downloadImage() {
-            const target = document.getElementById('watermark');
-            html2canvas(target, {
-                scale: 2,
-                backgroundColor: null, 
-                useCORS: true
-            }).then(canvas => {
-                const imgData = canvas.toDataURL('image/png');
-                const link = document.createElement('a');
-                link.download = `水牌_${document.getElementById('input-left-name').value}至${document.getElementById('input-right-name').value}.png`;
-                link.href = imgData;
-                link.click();
-            }).catch(err => {
-                alert('生成图片失败，请查看控制台报错。');
-                console.error(err);
-            });
-        }
+ async function downloadImage() {
+    const target = document.getElementById('watermark');
 
-        // 初始化
+    // 1. 等待字体加载完成，避免 fitText 的 scaleX 基于回退字体计算
+    if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (e) {}
+    }
+
+    // 读取当前 :root 上的 CSS 变量值
+    const computed = getComputedStyle(document.documentElement);
+    const cssVars = [
+        '--theme-color', '--bg-color', '--text-black',
+        '--font-station-left', '--size-station-left',
+        '--font-pinyin-left', '--size-pinyin-left',
+        '--bar-width-left', '--bar-bottom-left',
+        '--font-station-right', '--size-station-right',
+        '--font-pinyin-right', '--size-pinyin-right',
+        '--bar-width-right', '--bar-bottom-right',
+        '--font-class', '--size-class',
+        '--font-train', '--size-train',
+        '--logo-size', '--logo-offset-y',
+        '--class-gap', '--class-offset-y'
+    ];
+
+    try {
+        const canvas = await html2canvas(target, {
+            scale: 2,
+            backgroundColor: null,
+            useCORS: true,
+            logging: false,
+            width: 1200,
+            height: 240,
+            windowWidth: 1400,
+            windowHeight: 600,
+            onclone: (clonedDoc) => {
+
+                const clonedRoot = clonedDoc.documentElement;
+                cssVars.forEach(v => {
+                    const val = computed.getPropertyValue(v).trim();
+                    if (val) clonedRoot.style.setProperty(v, val);
+                });
+
+                const clonedWrapper = clonedDoc.querySelector('.watermark-wrapper');
+                if (clonedWrapper) {
+                    clonedWrapper.style.zoom = '1';
+                    clonedWrapper.style.transform = 'none';
+                }
+
+                const clonedTopFixed = clonedDoc.querySelector('.top-fixed');
+                if (clonedTopFixed) {
+                    clonedTopFixed.style.position = 'static';
+                    clonedTopFixed.style.boxShadow = 'none';
+                    clonedTopFixed.style.padding = '0';
+                }
+
+                if (clonedDoc.body) {
+                    clonedDoc.body.style.paddingTop = '0';
+                    clonedDoc.body.style.padding = '0';
+                }
+
+                const clonedTarget = clonedDoc.getElementById('watermark');
+                if (clonedTarget) {
+                    clonedTarget.style.width = '1200px';
+                    clonedTarget.style.height = '240px';
+                    clonedTarget.style.transform = 'none';
+                    clonedTarget.style.margin = '0';
+                    clonedTarget.style.position = 'relative';
+                }
+            }
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = `水牌_${document.getElementById('input-left-name').value}至${document.getElementById('input-right-name').value}.png`;
+        link.href = imgData;
+        link.click();
+    } catch (err) {
+        alert('生成图片失败，请查看控制台报错。');
+        console.error(err);
+    }
+}
+
+    // 初始化
         setTopSpacer();
         updateWatermark();
-    </script>
+
+if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+        updateWatermark();
+    });
+}  
+
+  </script>
 </body>
 </html>
